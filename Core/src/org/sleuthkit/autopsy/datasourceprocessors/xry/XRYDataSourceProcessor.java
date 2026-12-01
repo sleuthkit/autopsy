@@ -63,7 +63,7 @@ import org.sleuthkit.datamodel.TskDataException;
 })
 public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDataSourceProcessor {
 
-    private final XRYDataSourceProcessorConfigPanel configPanel;
+    private XRYDataSourceProcessorConfigPanel configPanelInstance;
 
     private static final int XRY_FILES_DEPTH = 1;
 
@@ -73,8 +73,20 @@ public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDa
 
     private static final Logger logger = Logger.getLogger(XRYDataSourceProcessor.class.getName());
 
+    /**
+     * Gets the settings panel, creating it on first use. Processors are also
+     * created to examine data sources, including in headless runs, and creating
+     * the panels there is slow: on Windows, a new file chooser inspects shell
+     * folders and shortcuts, which can take tens of seconds.
+     */
+    private synchronized XRYDataSourceProcessorConfigPanel configPanel() {
+        if (configPanelInstance == null) {
+            configPanelInstance = XRYDataSourceProcessorConfigPanel.getInstance();
+        }
+        return configPanelInstance;
+    }
+
     public XRYDataSourceProcessor() {
-        configPanel = XRYDataSourceProcessorConfigPanel.getInstance();
     }
 
     @Override
@@ -87,7 +99,7 @@ public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDa
 
     @Override
     public JPanel getPanel() {
-        return configPanel;
+        return configPanel();
     }
 
     /**
@@ -106,10 +118,10 @@ public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDa
         "XRYDataSourceProcessor.notAFolder=The selected path is not a folder"
     })
     public boolean isPanelValid() {
-        configPanel.clearErrorText();
-        String selectedFilePath = configPanel.getSelectedFilePath();
+        configPanel().clearErrorText();
+        String selectedFilePath = configPanel().getSelectedFilePath();
         if (selectedFilePath.isEmpty()) {
-            configPanel.setErrorText(Bundle.XRYDataSourceProcessor_noPathSelected());
+            configPanel().setErrorText(Bundle.XRYDataSourceProcessor_noPathSelected());
             return false;
         }
 
@@ -118,7 +130,7 @@ public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDa
 
         //Test permissions
         if (!Files.isReadable(selectedPath)) {
-            configPanel.setErrorText(Bundle.XRYDataSourceProcessor_notReadable());
+            configPanel().setErrorText(Bundle.XRYDataSourceProcessor_notReadable());
             return false;
         }
 
@@ -127,7 +139,7 @@ public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDa
                     BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
 
             if (!attr.isDirectory()) {
-                configPanel.setErrorText(Bundle.XRYDataSourceProcessor_notAFolder());
+                configPanel().setErrorText(Bundle.XRYDataSourceProcessor_notAFolder());
                 return false;
             }
 
@@ -139,7 +151,7 @@ public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDa
                     if (!Files.isReadable(currentPath)) {
                         Path fileName = currentPath.subpath(currentPath.getNameCount() - 2, 
                                 currentPath.getNameCount());
-                        configPanel.setErrorText(String.format(
+                        configPanel().setErrorText(String.format(
                                 Bundle.XRYDataSourceProcessor_childNotReadable(),
                                 fileName.toString()));
                         return false;
@@ -149,11 +161,11 @@ public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDa
 
             //Validate the folder.
             if (!XRYFolder.isXRYFolder(selectedPath)) {
-                configPanel.setErrorText(Bundle.XRYDataSourceProcessor_notXRYFolder());
+                configPanel().setErrorText(Bundle.XRYDataSourceProcessor_notXRYFolder());
                 return false;
             }
         } catch (IOException | UncheckedIOException ex) {
-            configPanel.setErrorText(Bundle.XRYDataSourceProcessor_ioError());
+            configPanel().setErrorText(Bundle.XRYDataSourceProcessor_ioError());
             logger.log(Level.WARNING, "[XRY DSP] I/O exception encountered trying to test the XRY folder.", ex);
             return false;
         }
@@ -219,7 +231,7 @@ public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDa
     })
     public void run(Host host, DataSourceProcessorProgressMonitor progressMonitor, DataSourceProcessorCallback callback) {
         progressMonitor.setIndeterminate(true);      
-        String selectedFilePath = configPanel.getSelectedFilePath();
+        String selectedFilePath = configPanel().getSelectedFilePath();
         File selectedFile = new File(selectedFilePath);
         Path selectedPath = selectedFile.toPath();
 
@@ -287,7 +299,9 @@ public class XRYDataSourceProcessor implements DataSourceProcessor, AutoIngestDa
     @Override
     public void reset() {
         //Clear the current selected file path.
-        configPanel.clearSelectedFilePath();
+        if (configPanelInstance != null) {
+            configPanelInstance.clearSelectedFilePath();
+        }
     }
 
     /**

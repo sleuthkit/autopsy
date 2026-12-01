@@ -62,7 +62,7 @@ public class LocalFilesDSProcessor implements DataSourceProcessor, AutoIngestDat
 
     private static final String DATA_SOURCE_TYPE = NbBundle.getMessage(LocalFilesDSProcessor.class, "LocalFilesDSProcessor.dsType");
     private static final Logger logger = Logger.getLogger(LocalFilesDSProcessor.class.getName());
-    private final LogicalFilesDspPanel configPanel;
+    private LogicalFilesDspPanel configPanelInstance;
     private static final String L01_EXTRACTION_DIR = "L01";
     private static final String UNIQUENESS_CONSTRAINT_SEPERATOR = "_";
     private static final String EWFEXPORT_DIR = "ewfexport_exec"; // NON-NLS
@@ -80,13 +80,25 @@ public class LocalFilesDSProcessor implements DataSourceProcessor, AutoIngestDat
     private List<String> localFilePaths;
 
     /**
+     * Gets the settings panel, creating it on first use. Processors are also
+     * created to examine data sources, including in headless runs, and creating
+     * the panels there is slow: on Windows, a new file chooser inspects shell
+     * folders and shortcuts, which can take tens of seconds.
+     */
+    private synchronized LogicalFilesDspPanel configPanel() {
+        if (configPanelInstance == null) {
+            configPanelInstance = LogicalFilesDspPanel.getDefault();
+        }
+        return configPanelInstance;
+    }
+
+    /**
      * Constructs a local/logical files and/or directories data source processor
      * that implements the DataSourceProcessor service provider interface to
      * allow integration with the add data source wizard. It also provides a run
      * method overload to allow it to be used independently of the wizard.
      */
     public LocalFilesDSProcessor() {
-        configPanel = LogicalFilesDspPanel.getDefault();
     }
 
     /**
@@ -122,8 +134,8 @@ public class LocalFilesDSProcessor implements DataSourceProcessor, AutoIngestDat
      */
     @Override
     public JPanel getPanel() {
-        configPanel.select();
-        return configPanel;
+        configPanel().select();
+        return configPanel();
     }
 
     /**
@@ -135,7 +147,7 @@ public class LocalFilesDSProcessor implements DataSourceProcessor, AutoIngestDat
      */
     @Override
     public boolean isPanelValid() {
-        return configPanel.validatePanel();
+        return configPanel().validatePanel();
     }
 
     /**
@@ -175,11 +187,11 @@ public class LocalFilesDSProcessor implements DataSourceProcessor, AutoIngestDat
     @Override
     public void run(Host host, DataSourceProcessorProgressMonitor progressMonitor, DataSourceProcessorCallback callback) {
 
-        localFilePaths = configPanel.getContentPaths();
-        boolean createTimestamp = configPanel.getCreateTimestamp();
-        boolean modifiedTimestamp = configPanel.getModifiedTimestamp();
-        boolean accessTimestamp = configPanel.getAccessTimestamp();
-        if (configPanel.subTypeIsLogicalEvidencePanel()) {
+        localFilePaths = configPanel().getContentPaths();
+        boolean createTimestamp = configPanel().getCreateTimestamp();
+        boolean modifiedTimestamp = configPanel().getModifiedTimestamp();
+        boolean accessTimestamp = configPanel().getAccessTimestamp();
+        if (configPanel().subTypeIsLogicalEvidencePanel()) {
             try {
                 //if the L01 option was chosen
                 localFilePaths = extractLogicalEvidenceFileContents(localFilePaths);
@@ -194,7 +206,7 @@ public class LocalFilesDSProcessor implements DataSourceProcessor, AutoIngestDat
                 return;
             }
         }
-        run(UUID.randomUUID().toString(), configPanel.getFileSetName(), localFilePaths, host, createTimestamp, 
+        run(UUID.randomUUID().toString(), configPanel().getFileSetName(), localFilePaths, host, createTimestamp, 
               accessTimestamp, modifiedTimestamp, progressMonitor, callback);
     }
 
@@ -417,7 +429,9 @@ public class LocalFilesDSProcessor implements DataSourceProcessor, AutoIngestDat
      */
     @Override
     public void reset() {
-        configPanel.select();
+        if (configPanelInstance != null) {
+            configPanelInstance.select();
+        }
         localFilePaths = null;
     }
 
