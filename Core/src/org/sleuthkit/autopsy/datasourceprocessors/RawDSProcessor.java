@@ -48,7 +48,7 @@ import org.sleuthkit.datamodel.TskCoreException;
 )
 public class RawDSProcessor implements DataSourceProcessor, AutoIngestDataSourceProcessor {
 
-    private final RawDSInputPanel configPanel;
+    private RawDSInputPanel configPanelInstance;
     private static final GeneralFilter rawFilter = new GeneralFilter(GeneralFilter.RAW_IMAGE_EXTS, GeneralFilter.RAW_IMAGE_DESC);
     private static final GeneralFilter encaseFilter = new GeneralFilter(GeneralFilter.ENCASE_IMAGE_EXTS, GeneralFilter.ENCASE_IMAGE_DESC);   
     private static final List<FileFilter> filtersList = new ArrayList<>();
@@ -66,8 +66,20 @@ public class RawDSProcessor implements DataSourceProcessor, AutoIngestDataSource
      * the add data source wizard. It also provides a run method overload to
      * allow it to be used independently of the wizard.
      */
+    /**
+     * Gets the settings panel, creating it on first use. Processors are also
+     * created to examine data sources, including in headless runs, and creating
+     * the panels there is slow: on Windows, a new file chooser inspects shell
+     * folders and shortcuts, which can take tens of seconds.
+     */
+    private synchronized RawDSInputPanel configPanel() {
+        if (configPanelInstance == null) {
+            configPanelInstance = RawDSInputPanel.createInstance(RawDSProcessor.class.getName());
+        }
+        return configPanelInstance;
+    }
+
     public RawDSProcessor() {
-        configPanel = RawDSInputPanel.createInstance(RawDSProcessor.class.getName());
     }
 
     /**
@@ -104,9 +116,9 @@ public class RawDSProcessor implements DataSourceProcessor, AutoIngestDataSource
      */
     @Override
     public JPanel getPanel() {
-        configPanel.readSettings();
-        configPanel.select();
-        return configPanel;
+        configPanel().readSettings();
+        configPanel().select();
+        return configPanel();
     }
 
     /**
@@ -118,7 +130,7 @@ public class RawDSProcessor implements DataSourceProcessor, AutoIngestDataSource
      */
     @Override
     public boolean isPanelValid() {
-        return configPanel.validatePanel();
+        return configPanel().validatePanel();
     }
 
     /**
@@ -157,8 +169,8 @@ public class RawDSProcessor implements DataSourceProcessor, AutoIngestDataSource
      */
     @Override
     public void run(Host host, DataSourceProcessorProgressMonitor progressMonitor, DataSourceProcessorCallback callback) {
-        configPanel.storeSettings();
-        run(UUID.randomUUID().toString(), configPanel.getImageFilePath(), configPanel.getTimeZone(), configPanel.getChunkSize(), host, progressMonitor, callback);
+        configPanel().storeSettings();
+        run(UUID.randomUUID().toString(), configPanel().getImageFilePath(), configPanel().getTimeZone(), configPanel().getChunkSize(), host, progressMonitor, callback);
     }
 
     /**
@@ -199,7 +211,9 @@ public class RawDSProcessor implements DataSourceProcessor, AutoIngestDataSource
      */
     @Override
     public void reset() {
-        configPanel.reset();
+        if (configPanelInstance != null) {
+            configPanelInstance.reset();
+        }
     }
     
     private static boolean isAcceptedByFiler(File file, List<FileFilter> filters) {

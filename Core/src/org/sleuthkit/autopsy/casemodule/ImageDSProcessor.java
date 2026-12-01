@@ -66,7 +66,7 @@ public class ImageDSProcessor implements DataSourceProcessor, AutoIngestDataSour
     private static final String ALL_DESC = NbBundle.getMessage(ImageDSProcessor.class, "ImageDSProcessor.allDesc.text");
     private static final GeneralFilter allFilter = new GeneralFilter(allExt, ALL_DESC);
     private static final List<FileFilter> filtersList = new ArrayList<>();
-    private final ImageFilePanel configPanel;
+    private ImageFilePanel configPanelInstance;
     private AddImageTask addImageTask;
     private IngestStream ingestStream = null;
     private Image image = null;
@@ -96,13 +96,25 @@ public class ImageDSProcessor implements DataSourceProcessor, AutoIngestDataSour
     }
 
     /**
+     * Gets the settings panel, creating it on first use. Processors are also
+     * created to examine data sources, including in headless runs, and creating
+     * the panels there is slow: on Windows, a new file chooser inspects shell
+     * folders and shortcuts, which can take tens of seconds.
+     */
+    private synchronized ImageFilePanel configPanel() {
+        if (configPanelInstance == null) {
+            configPanelInstance = ImageFilePanel.createInstance(ImageDSProcessor.class.getName(), filtersList);
+        }
+        return configPanelInstance;
+    }
+
+    /**
      * Constructs an image file data source processor that implements the
      * DataSourceProcessor service provider interface to allow integration with
      * the add data source wizard. It also provides a run method overload to
      * allow it to be used independently of the wizard.
      */
     public ImageDSProcessor() {
-        configPanel = ImageFilePanel.createInstance(ImageDSProcessor.class.getName(), filtersList);
     }
 
     /**
@@ -147,10 +159,10 @@ public class ImageDSProcessor implements DataSourceProcessor, AutoIngestDataSour
      */
     @Override
     public JPanel getPanel() {
-        configPanel.reset();
-        configPanel.readSettings();
-        configPanel.select();
-        return configPanel;
+        configPanel().reset();
+        configPanel().readSettings();
+        configPanel().select();
+        return configPanel();
     }
 
     /**
@@ -164,7 +176,7 @@ public class ImageDSProcessor implements DataSourceProcessor, AutoIngestDataSour
     public boolean isPanelValid() {
         // before attempting to validate the panel (a potentially long running operation), 
         // check if the validation is loading or on delay.
-        return !configPanel.isValidationLoading() && configPanel.validatePanel();
+        return !configPanel().isValidationLoading() && configPanel().validatePanel();
     }
 
     /**
@@ -355,25 +367,25 @@ public class ImageDSProcessor implements DataSourceProcessor, AutoIngestDataSour
      * Store the options from the config panel.
      */
     private void readConfigSettings() {
-        configPanel.storeSettings();
+        configPanel().storeSettings();
         deviceId = UUID.randomUUID().toString();
-        imagePath = configPanel.getContentPaths();
-        sectorSize = configPanel.getSectorSize();
-        timeZone = configPanel.getTimeZone();
-        ignoreFatOrphanFiles = configPanel.getNoFatOrphans();
-        md5 = configPanel.getMd5();
+        imagePath = configPanel().getContentPaths();
+        sectorSize = configPanel().getSectorSize();
+        timeZone = configPanel().getTimeZone();
+        ignoreFatOrphanFiles = configPanel().getNoFatOrphans();
+        md5 = configPanel().getMd5();
         if (md5.isEmpty()) {
             md5 = null;
         }
-        sha1 = configPanel.getSha1();
+        sha1 = configPanel().getSha1();
         if (sha1.isEmpty()) {
             sha1 = null;
         }
-        sha256 = configPanel.getSha256();
+        sha256 = configPanel().getSha256();
         if (sha256.isEmpty()) {
             sha256 = null;
         }
-        this.password = configPanel.getPassword();
+        this.password = configPanel().getPassword();
         if (this.password.isEmpty()) {
             password = null;
         }
@@ -477,7 +489,9 @@ public class ImageDSProcessor implements DataSourceProcessor, AutoIngestDataSour
         ignoreFatOrphanFiles = false;
         host = null;
         password = null;
-        configPanel.reset();
+        if (configPanelInstance != null) {
+            configPanelInstance.reset();
+        }
     }
 
     private static boolean isAcceptedByFiler(File file, List<FileFilter> filters) {
