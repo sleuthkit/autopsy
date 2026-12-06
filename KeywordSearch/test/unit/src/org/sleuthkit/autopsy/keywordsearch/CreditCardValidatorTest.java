@@ -157,6 +157,11 @@ public class CreditCardValidatorTest {
         assertEquals(false, CreditCardValidator.isValidCCN("6239747947839518658")); //luhn
         assertEquals(false, CreditCardValidator.isValidCCN("623974-79478395 18659")); //separators
         assertEquals(false, CreditCardValidator.isValidCCN("62397-47947839518659")); //grouping
+
+        // JCB range, which uses Set16to19 (made-up number)
+        assertEquals(true, CreditCardValidator.isValidCCN("3528000000000000007"));
+        assertEquals(true, CreditCardValidator.isValidCCN("352800 0000000000007"));
+        assertEquals(false, CreditCardValidator.isValidCCN("3528000000000000008")); //luhn
     }
 
     @Test
