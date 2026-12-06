@@ -53,7 +53,7 @@ final class CreditCardValidator {
     static private final RangeMap<Integer, Set<Integer>> allowedLengths = TreeRangeMap.create();
     private static final ImmutableSet<Integer> Set12to19 = ImmutableSet.of(12, 13, 14, 15, 16, 17, 18, 19);
     private static final ImmutableSet<Integer> Set14to19 = ImmutableSet.of(14, 15, 16, 17, 18, 19);
-    private static final ImmutableSet<Integer> Set16to19 = ImmutableSet.of(16, 17, 18, 29);
+    private static final ImmutableSet<Integer> Set16to19 = ImmutableSet.of(16, 17, 18, 19);
 
     static {
         //amex
